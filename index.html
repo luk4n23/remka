@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulator wartości punktu rozładunku — ULAMEX</title>
+<meta name="description" content="Rozbicie całkowitego kosztu transportu na poszczególne miejsca rozładunku: średnia z wartości za stop i z wartości wynikającej z wagi punktu.">
+<link rel="icon" href="assets/logo-ulamex.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <img class="logo" src="assets/logo-ulamex.png" alt="ULAMEX">
+    <div class="topbar-text">
+      <h1>Kalkulator wartości punktu rozładunku</h1>
+      <p>Ile z całego frachtu przypada na jedno miejsce rozładunku</p>
+    </div>
+  </div>
+</header>
+
+<section class="intro">
+  <p>Wartość punktu to średnia z dwóch spojrzeń na ten sam koszt: <strong>za sam postój</strong> (każdy punkt kosztuje tyle samo) oraz <strong>za wagę</strong> (im cięższy punkt, tym większy udział). Suma wartości wszystkich punktów zawsze wychodzi równo tyle, ile zapłaciłeś za transport.</p>
+</section>
+
+<main class="layout">
+
+  <div class="col-main">
+
+    <!-- ============ 1. FRACHT ============ -->
+    <section class="card">
+      <h2 class="card-title">1. Transport</h2>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="freight">Całkowita suma za transport <span class="tag">x</span></label>
+          <div class="input-wrap">
+            <input type="text" id="freight" inputmode="decimal" placeholder="np. 4500" autocomplete="off">
+            <span class="suffix">PLN</span>
+          </div>
+          <p class="hint">Kwota netto z faktury przewoźnika za cały kurs, ze wszystkimi punktami.</p>
+        </div>
+
+        <div class="field field-narrow">
+          <label for="unit">Jednostka wagi</label>
+          <select id="unit">
+            <option value="kg">kg</option>
+            <option value="t">tony</option>
+          </select>
+          <p class="hint">Wybór kosmetyczny. Proporcja liczy się z udziału, więc wynik jest ten sam.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 2. PUNKTY ============ -->
+    <section class="card">
+      <h2 class="card-title">2. Miejsca rozładunku</h2>
+      <p class="card-lead">Jeden wiersz = jeden punkt. Liczba wierszy to <span class="tag">y</span>, waga w wierszu to <span class="tag">z</span>, a suma wag to waga całego transportu.</p>
+
+      <div class="table-scroll">
+        <table class="points-table">
+          <thead>
+            <tr>
+              <th class="col-idx">#</th>
+              <th>Nazwa punktu (opcjonalnie)</th>
+              <th class="col-weight">Waga <span class="unit-label">kg</span></th>
+              <th class="col-act"><span class="sr-only">Akcje</span></th>
+            </tr>
+          </thead>
+          <tbody id="points-body"><!-- wiersze wstawia script.js --></tbody>
+        </table>
+      </div>
+
+      <div class="table-actions">
+        <button type="button" class="btn btn-primary" id="add-point">+ Dodaj punkt</button>
+        <button type="button" class="btn btn-ghost" id="clear-all">Wyczyść wszystko</button>
+      </div>
+
+      <p class="alert" id="points-alert" hidden></p>
+    </section>
+
+    <!-- ============ 3. WYNIKI ============ -->
+    <section class="card">
+      <h2 class="card-title">3. Wynik dla każdego punktu</h2>
+      <p class="card-lead">Kliknij wiersz, żeby zobaczyć całe wyliczenie krok po kroku pod tabelą.</p>
+
+      <div class="table-scroll">
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th class="col-idx">#</th>
+              <th>Punkt</th>
+              <th class="num">Waga</th>
+              <th class="num">Udział</th>
+              <th class="num">1. Za stop</th>
+              <th class="num">2. Za wagę</th>
+              <th class="num strong">Wartość punktu</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" class="strong">Razem</td>
+              <td class="num" id="foot-weight">—</td>
+              <td class="num" id="foot-share">—</td>
+              <td class="num" id="foot-stop">—</td>
+              <td class="num" id="foot-ton">—</td>
+              <td class="num strong" id="foot-total">—</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <p class="empty-note" id="results-empty">Uzupełnij kwotę transportu i wagi punktów, żeby zobaczyć wynik.</p>
+    </section>
+
+    <!-- ============ 4. PODGLĄD WYLICZENIA ============ -->
+    <section class="card" id="detail-card" hidden>
+      <h2 class="card-title">Jak wyszła wartość punktu <span id="detail-name">1</span></h2>
+
+      <div class="step">
+        <h3 class="step-title"><span class="step-no">1</span> Wartość jednego miejsca (za stop)</h3>
+        <p class="step-formula" id="step1-formula">—</p>
+        <p class="step-note">Cały fracht dzielony przez liczbę punktów. Każdy postój kosztuje tyle samo, niezależnie od tego, ile zdejmujesz z naczepy.</p>
+      </div>
+
+      <div class="step">
+        <h3 class="step-title"><span class="step-no">2</span> Wartość wynikająca z wagi (proporcja)</h3>
+
+        <div class="proportion" id="proportion">
+          <div class="prop-side">
+            <span class="prop-top" id="prop-a">z</span>
+            <span class="prop-bar"></span>
+            <span class="prop-bot" id="prop-b">waga transportu</span>
+            <span class="prop-caption">waga punktu ÷ waga całego transportu</span>
+          </div>
+          <div class="prop-eq">=</div>
+          <div class="prop-side">
+            <span class="prop-top prop-unknown" id="prop-c">?</span>
+            <span class="prop-bar"></span>
+            <span class="prop-bot" id="prop-d">wartość transportu</span>
+            <span class="prop-caption">szukana ÷ cały fracht</span>
+          </div>
+        </div>
+
+        <p class="step-formula" id="step2-formula">—</p>
+        <p class="step-note">Mnożenie na krzyż: szukana = waga punktu × fracht ÷ waga całego transportu.</p>
+      </div>
+
+      <div class="step step-final">
+        <h3 class="step-title"><span class="step-no">3</span> Średnia z obu wartości</h3>
+        <p class="step-formula" id="step3-formula">—</p>
+        <p class="step-note">To jest wartość tego punktu.</p>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="card faq">
+      <h2 class="card-title">Dobrze wiedzieć</h2>
+
+      <details>
+        <summary>Dlaczego średnia z dwóch metod, a nie jedna z nich?</summary>
+        <p>Samo dzielenie przez liczbę punktów krzywdzi małe dostawy — punkt, na którym zdejmujesz jedną paletę, płaci tyle samo co punkt z pełną naczepą. Samo liczenie po wadze jest odwrotnie: lekki punkt wychodzi prawie za darmo, chociaż kierowca i tak musiał tam dojechać, zaparkować i rozładować. Średnia bierze pod uwagę oba koszty: postój i przewożoną masę.</p>
+      </details>
+
+      <details>
+        <summary>Czy wartości punktów zsumują się do kwoty transportu?</summary>
+        <p>Tak, zawsze — i to jest sprawdzian poprawności. Połowa frachtu rozchodzi się równo na punkty, druga połowa proporcjonalnie do wagi. W panelu z prawej strony masz kontrolkę „Suma punktów”; jeśli kiedykolwiek pokaże różnicę, coś jest nie tak z danymi.</p>
+      </details>
+
+      <details>
+        <summary>Punkt ma wagę 0 — czy to błąd?</summary>
+        <p>Nie. Taki punkt dostanie tylko połowę wartości za stop, bo waga nic nie dokłada. To sensowne: dojazd i postój kosztowały, ładunek nie.</p>
+      </details>
+
+      <details>
+        <summary>Kilogramy czy tony?</summary>
+        <p>Bez znaczenia dla wyniku, byle konsekwentnie. Proporcja korzysta z udziału wagi punktu w wadze całości, a udział nie zmienia się przy zmianie jednostki. Przełącznik zmienia tylko opisy.</p>
+      </details>
+
+      <details>
+        <summary>Czy dane gdzieś wyciekają?</summary>
+        <p>Nie. Wszystko liczy się w Twojej przeglądarce, nie ma serwera ani bazy. Wpisane dane zapisują się wyłącznie lokalnie (pamięć przeglądarki), żeby po odświeżeniu strony nie trzeba było ich wklepywać od nowa. „Wyczyść wszystko” je kasuje.</p>
+      </details>
+    </section>
+
+  </div>
+
+  <!-- ============ PANEL BOCZNY ============ -->
+  <aside class="col-side">
+    <section class="card summary">
+      <h2 class="card-title">Podsumowanie</h2>
+
+      <div class="sum-hero">
+        <span class="sum-hero-label">Wartość wybranego punktu</span>
+        <span class="sum-hero-value" id="sum-average">—</span>
+        <span class="sum-hero-note" id="sum-average-note">uzupełnij dane</span>
+      </div>
+
+      <dl class="sum-list">
+        <div><dt>Fracht <span class="tag">x</span></dt><dd id="sum-freight">—</dd></div>
+        <div><dt>Liczba punktów <span class="tag">y</span></dt><dd id="sum-count">0</dd></div>
+        <div><dt>Waga całego transportu</dt><dd id="sum-weight">—</dd></div>
+        <div><dt>Wartość za stop <span class="muted-inline">(x ÷ y)</span></dt><dd id="sum-stop">—</dd></div>
+        <div><dt>Stawka za jednostkę wagi</dt><dd id="sum-rate">—</dd></div>
+      </dl>
+
+      <div class="check" id="check-box">
+        <span class="check-label">Suma punktów</span>
+        <span class="check-value" id="check-value">—</span>
+        <span class="check-msg" id="check-msg">Zgadza się z kwotą transportu.</span>
+      </div>
+
+      <div class="side-actions">
+        <button type="button" class="btn btn-primary" id="copy-btn">Kopiuj wynik</button>
+        <button type="button" class="btn btn-ghost" id="csv-btn">Eksport CSV</button>
+        <button type="button" class="btn btn-ghost" id="print-btn">Drukuj</button>
+      </div>
+      <p class="toast" id="toast" hidden></p>
+    </section>
+  </aside>
+
+</main>
+
+<footer class="footer">
+  <div class="credit">
+    <span class="credit-name">Łukasz Orlikowski</span>
+    <span class="credit-role">AI ASYSTENT PRODUCTION</span>
+  </div>
+  <p class="footer-note">ULAMEX · liczone lokalnie w przeglądarce, bez wysyłania danych · kwoty netto</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
